@@ -10,31 +10,50 @@
         $canonicalUrl = $canonicalUrl ?? $currentUrl;
         $pageTitle = isset($pageTitle) ? $pageTitle : (isset($title) ? $title : __('messages.nav.home'));
         $pageDescription = isset($pageDescription) ? $pageDescription : (config('seo.default_description') ?? __('messages.about.subtitle'));
-        $pageImage = asset('images/og-image.png');
+
+        // Normalize the description so dynamic (DB-sourced) text can never break the
+        // Open Graph meta block: strip HTML, collapse all whitespace/newlines into
+        // single spaces, then clamp to a safe length. Raw newlines inside a meta
+        // "content" attribute cause strict scrapers (Facebook) to misread the
+        // following og:image/og:image:width tags and fall back to a wrong preview.
+        $pageDescription = \Illuminate\Support\Str::limit(
+            trim(preg_replace('/\s+/u', ' ', strip_tags((string) $pageDescription))),
+            160
+        );
+
+        // Single authoritative Open Graph image (1200x630 JPEG). Pages may override
+        // with their own valid 1200x630 image by setting $ogImage; it is normalized
+        // to an absolute HTTPS URL for social scrapers.
+        $pageImage = $ogImage ?? asset('images/og/vus-social-preview-v2.jpg');
+        if (!\Illuminate\Support\Str::startsWith($pageImage, ['http://', 'https://'])) {
+            $pageImage = asset(ltrim($pageImage, '/'));
+        }
+        $pageImage = preg_replace('#^http://#', 'https://', $pageImage);
+        $pageImageAlt = 'VUS Bemanning – Bemanning och rekrytering i Luleå och Norrbotten';
+
         $robots = $robots ?? 'index, follow';
     @endphp
 
     <!-- Primary Meta Tags -->
     <title>@yield('title', __('messages.nav.home') . ' – ' . config('seo.brand', 'VUS Bemanning'))</title>
     <meta name="title" content="@yield('title', __('messages.nav.home') . ' – ' . config('seo.brand', 'VUS Bemanning'))">
-    <meta name="description" content="{{ \Illuminate\Support\Str::limit($pageDescription, 160) }}">
+    <meta name="description" content="{{ $pageDescription }}">
     <meta name="author" content="{{ config('seo.brand', 'VUS Bemanning') }}">
     <meta name="robots" content="{{ $robots }}">
     <link rel="canonical" href="{{ $canonicalUrl }}">
 
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website">
+    <meta property="og:site_name" content="{{ config('seo.brand', 'VUS Bemanning') }}">
     <meta property="og:url" content="{{ $canonicalUrl }}">
     <meta property="og:title" content="@yield('title', 'VUS - ' . $pageTitle)">
     <meta property="og:description" content="{{ $pageDescription }}">
     <meta property="og:image" content="{{ $pageImage }}">
-    <meta property="og:image:url" content="{{ $pageImage }}">
     <meta property="og:image:secure_url" content="{{ $pageImage }}">
-    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:type" content="image/jpeg">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="{{ config('seo.brand', 'VUS Bemanning') }}">
-    <meta property="og:site_name" content="{{ config('seo.brand', 'VUS Bemanning') }}">
+    <meta property="og:image:alt" content="{{ $pageImageAlt }}">
     <meta property="og:locale" content="{{ app()->getLocale() === 'sv' ? 'sv_SE' : 'en_US' }}">
 
     <!-- Twitter -->
@@ -43,7 +62,7 @@
     <meta name="twitter:title" content="@yield('title', 'VUS - ' . $pageTitle)">
     <meta name="twitter:description" content="{{ $pageDescription }}">
     <meta name="twitter:image" content="{{ $pageImage }}">
-    <meta name="twitter:image:alt" content="{{ config('seo.brand', 'VUS Bemanning') }}">
+    <meta name="twitter:image:alt" content="{{ $pageImageAlt }}">
 
     <!-- Favicon -->
     <link rel="icon" type="image/png" href="{{ asset('favicon.ico') }}">
